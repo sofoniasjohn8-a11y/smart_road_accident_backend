@@ -60,6 +60,9 @@ router.post(
   register
 );
 
+// TEMPORARY: open registration for initial setup — remove after first use
+router.post('/auth/register-once', validateBody(registrationBody), register);
+
 router.post('/workers/me/devices', requireWorker, validateBody(deviceTokenBody), registerDeviceToken);
 router.delete('/workers/me/devices', requireWorker, validateBody(deviceTokenBody), unregisterDeviceToken);
 

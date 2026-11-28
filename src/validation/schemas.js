@@ -30,7 +30,7 @@ export const loginBody = z.object({
 
 export const registrationBody = z.object({
   email: z.string().email().max(254).transform((email) => email.toLowerCase()),
-  password: z.string().min(12).max(200)
+  password: z.string().min(8).max(200)
 }).strict();
 
 export const deviceTokenBody = z.object({

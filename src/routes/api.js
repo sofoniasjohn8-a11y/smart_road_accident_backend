@@ -8,7 +8,6 @@ import {
   updateIncidentStatus
 } from '../controllers/accident-controller.js';
 import { registerDeviceToken, unregisterDeviceToken } from '../controllers/device-controller.js';
-import { deviceAuthentication } from '../middleware/device-auth.js';
 import { requireRegistrationSecret } from '../middleware/registration-auth.js';
 import { requireWorker } from '../middleware/worker-auth.js';
 import { validateBody, validateParams, validateQuery } from '../middleware/validate.js';
@@ -31,7 +30,7 @@ router.get('/health', async (_request, response) => {
 
 router.post(
   '/accidents',
-  deviceAuthentication,
+  requireWorker,
   validateBody(newIncidentBody),
   createIncident
 );

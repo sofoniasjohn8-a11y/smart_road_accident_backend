@@ -14,9 +14,6 @@ export async function health(_request, response) {
 
 export async function createIncident(request, response) {
   const incidentInput = request.validatedBody;
-  if (incidentInput.deviceId !== request.authenticatedDeviceId) {
-    throw new HttpError(400, 'deviceId must match the authenticated device.');
-  }
   const { rows } = await pool.query(
     `INSERT INTO incidents
       (device_id, event_type, latitude, longitude, status, source, notes)

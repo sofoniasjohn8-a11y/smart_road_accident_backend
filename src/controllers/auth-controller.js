@@ -25,7 +25,7 @@ export async function register(request, response) {
 export async function login(request, response) {
   const { email, password } = request.validatedBody;
   const { rows } = await pool.query(
-    'SELECT id, email, password_hash, active FROM workers WHERE email = $1',
+    'SELECT id, email, password_hash, active, role, team_id FROM workers WHERE email = $1',
     [email]
   );
   const worker = rows[0];
@@ -35,14 +35,20 @@ export async function login(request, response) {
   }
 
   const accessToken = jwt.sign(
-    { role: 'worker', email: worker.email },
+    { role: 'worker', workerRole: worker.role, teamId: worker.team_id ?? null },
     config.JWT_SECRET,
     { subject: worker.id, expiresIn: config.JWT_EXPIRES_IN, algorithm: 'HS256' }
   );
+
   return response.json({
     accessToken,
     tokenType: 'Bearer',
     expiresIn: config.JWT_EXPIRES_IN,
-    worker: { id: worker.id, email: worker.email }
+    worker: {
+      id: worker.id,
+      email: worker.email,
+      role: worker.role,
+      team_id: worker.team_id ?? null
+    }
   });
 }

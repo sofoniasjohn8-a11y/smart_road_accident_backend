@@ -21,10 +21,16 @@ export async function requireWorker(request, _response, next) {
   }
 
   const { rows } = await pool.query(
-    'SELECT id, email FROM workers WHERE id = $1 AND active = TRUE',
+    'SELECT id, email, role, team_id FROM workers WHERE id = $1 AND active = TRUE',
     [claims.sub]
   );
   if (!rows[0]) return next(new HttpError(401, 'Worker account is inactive or unavailable.'));
-  request.worker = { id: rows[0].id, email: rows[0].email };
+
+  request.worker = {
+    id: rows[0].id,
+    email: rows[0].email,
+    role: rows[0].role,          // 'INSTRUCTOR' | 'TEAM'
+    team_id: rows[0].team_id     // UUID | null
+  };
   return next();
 }

@@ -20,7 +20,9 @@ export const incidentListQuery = z.object({
 
 export const statusUpdateBody = z.object({
   status: z.enum(['ACKNOWLEDGED', 'RESOLVED']),
-  notes: z.string().trim().max(2000).optional()
+  notes: z.string().trim().max(2000).optional(),
+  // INSTRUCTOR only: UUID of the standby_team to assign during acknowledgement
+  assignedTeamId: z.string().uuid().optional()
 }).strict();
 
 export const loginBody = z.object({

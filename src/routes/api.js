@@ -1,24 +1,31 @@
 import { Router } from 'express';
 import { login, register } from '../controllers/auth-controller.js';
 import {
+  assignTeams,
   createIncident,
   getIncident,
+  getReports,
   health,
   listIncidents,
+  submitReport,
   updateIncidentStatus
 } from '../controllers/accident-controller.js';
+import { listTeams } from '../controllers/teams-controller.js';
 import { registerDeviceToken, unregisterDeviceToken } from '../controllers/device-controller.js';
+import { requireInstructor } from '../middleware/instructor-auth.js';
 import { requireRegistrationSecret } from '../middleware/registration-auth.js';
 import { requireWorker } from '../middleware/worker-auth.js';
 import { validateBody, validateParams, validateQuery } from '../middleware/validate.js';
 import {
+  assignTeamsBody,
   deviceTokenBody,
-  incidentListQuery,
   incidentIdParams,
+  incidentListQuery,
   loginBody,
   newIncidentBody,
   registrationBody,
-  statusUpdateBody
+  statusUpdateBody,
+  submitReportBody
 } from '../validation/schemas.js';
 import { HttpError } from '../lib/http-error.js';
 
@@ -51,6 +58,32 @@ router.patch(
   validateBody(statusUpdateBody),
   updateIncidentStatus
 );
+
+router.post(
+  '/accidents/:id/assign',
+  requireWorker,
+  requireInstructor,
+  validateParams(incidentIdParams),
+  validateBody(assignTeamsBody),
+  assignTeams
+);
+
+router.post(
+  '/accidents/:id/report',
+  requireWorker,
+  validateParams(incidentIdParams),
+  validateBody(submitReportBody),
+  submitReport
+);
+
+router.get(
+  '/accidents/:id/reports',
+  requireWorker,
+  validateParams(incidentIdParams),
+  getReports
+);
+
+router.get('/teams', requireWorker, listTeams);
 
 router.post('/auth/login', validateBody(loginBody), login);
 router.post(

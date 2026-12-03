@@ -24,20 +24,45 @@ CREATE TABLE IF NOT EXISTS incidents (
   latitude DOUBLE PRECISION NOT NULL CHECK (latitude BETWEEN -90 AND 90),
   longitude DOUBLE PRECISION NOT NULL CHECK (longitude BETWEEN -180 AND 180),
   status TEXT NOT NULL DEFAULT 'PENDING'
-    CHECK (status IN ('PENDING', 'ACKNOWLEDGED', 'RESOLVED')),
+    CHECK (status IN ('PENDING', 'ACKNOWLEDGED', 'ASSIGNED', 'RESOLVED')),
   source TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   notes TEXT,
   acknowledged_by UUID REFERENCES workers(id),
   resolved_by UUID REFERENCES workers(id),
-  -- Set by an INSTRUCTOR during acknowledgement to route the incident to a team
-  assigned_team_id UUID REFERENCES standby_teams(id) ON DELETE SET NULL,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX IF NOT EXISTS incidents_created_at_idx ON incidents (created_at DESC);
 CREATE INDEX IF NOT EXISTS incidents_status_created_at_idx ON incidents (status, created_at DESC);
-CREATE INDEX IF NOT EXISTS incidents_assigned_team_id_idx ON incidents (assigned_team_id);
+
+-- Junction table for many-to-many between incidents and teams
+CREATE TABLE IF NOT EXISTS incident_assignments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  incident_id UUID NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
+  team_id UUID NOT NULL REFERENCES standby_teams(id) ON DELETE CASCADE,
+  assigned_by UUID NOT NULL REFERENCES workers(id),
+  assigned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE(incident_id, team_id)
+);
+
+CREATE INDEX IF NOT EXISTS incident_assignments_incident_id_idx ON incident_assignments (incident_id);
+CREATE INDEX IF NOT EXISTS incident_assignments_team_id_idx ON incident_assignments (team_id);
+
+-- Resolution reports submitted by team workers
+CREATE TABLE IF NOT EXISTS resolution_reports (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  incident_id UUID NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
+  team_id UUID NOT NULL REFERENCES standby_teams(id) ON DELETE CASCADE,
+  submitted_by UUID NOT NULL REFERENCES workers(id),
+  report_text TEXT NOT NULL,
+  resolved BOOLEAN NOT NULL DEFAULT FALSE,
+  submitted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE(incident_id, team_id)
+);
+
+CREATE INDEX IF NOT EXISTS resolution_reports_incident_id_idx ON resolution_reports (incident_id);
+CREATE INDEX IF NOT EXISTS resolution_reports_team_id_idx ON resolution_reports (team_id);
 
 CREATE TABLE IF NOT EXISTS worker_device_tokens (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

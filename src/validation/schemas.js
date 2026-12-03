@@ -15,14 +15,21 @@ export const newIncidentBody = z.object({
 }).strict();
 
 export const incidentListQuery = z.object({
-  status: z.enum(['PENDING', 'ACKNOWLEDGED', 'RESOLVED']).optional()
+  status: z.enum(['PENDING', 'ACKNOWLEDGED', 'ASSIGNED', 'RESOLVED']).optional()
 }).strict();
 
 export const statusUpdateBody = z.object({
-  status: z.enum(['ACKNOWLEDGED', 'RESOLVED']),
-  notes: z.string().trim().max(2000).optional(),
-  // INSTRUCTOR only: UUID of the standby_team to assign during acknowledgement
-  assignedTeamId: z.string().uuid().optional()
+  status: z.enum(['ACKNOWLEDGED', 'ASSIGNED', 'RESOLVED']),
+  notes: z.string().trim().max(2000).optional()
+}).strict();
+
+export const assignTeamsBody = z.object({
+  teamIds: z.array(z.string().uuid()).min(1).max(10)
+}).strict();
+
+export const submitReportBody = z.object({
+  reportText: z.string().trim().min(1).max(5000),
+  resolved: z.boolean()
 }).strict();
 
 export const loginBody = z.object({

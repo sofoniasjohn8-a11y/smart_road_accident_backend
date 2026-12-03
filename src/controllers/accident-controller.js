@@ -171,7 +171,8 @@ async function handleInstructorUpdate(request, response, { id, status, notes, as
 
     const allowedNextStatus = {
       PENDING: 'ACKNOWLEDGED',
-      ACKNOWLEDGED: 'RESOLVED'
+      ACKNOWLEDGED: 'ASSIGNED',
+      ASSIGNED: 'RESOLVED'
     }[current.status];
     if (status !== allowedNextStatus) {
       throw new HttpError(409, `Cannot change incident from ${current.status} to ${status}.`);
@@ -207,4 +208,149 @@ async function handleInstructorUpdate(request, response, { id, status, notes, as
   } finally {
     client.release();
   }
+}
+
+// ---------------------------------------------------------------------------
+// New endpoints: multi-team assignment and reports
+// ---------------------------------------------------------------------------
+
+export async function assignTeams(request, response) {
+  const { id } = request.validatedParams;
+  const { teamIds } = request.validatedBody;
+
+  if (request.worker.role !== 'INSTRUCTOR') {
+    throw new HttpError(403, 'Only instructors can assign teams.');
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const { rows: incidentRows } = await client.query(
+      'SELECT id, status FROM incidents WHERE id = $1 FOR UPDATE',
+      [id]
+    );
+    if (!incidentRows[0]) throw new HttpError(404, 'Incident not found.');
+    if (incidentRows[0].status !== 'ACKNOWLEDGED') {
+      throw new HttpError(409, 'Incident must be ACKNOWLEDGED before assigning teams.');
+    }
+
+    const { rows: teamRows } = await client.query(
+      'SELECT id FROM standby_teams WHERE id = ANY($1::uuid[])',
+      [teamIds]
+    );
+    if (teamRows.length !== teamIds.length) {
+      throw new HttpError(400, 'One or more team IDs are invalid.');
+    }
+
+    for (const teamId of teamIds) {
+      await client.query(
+        `INSERT INTO incident_assignments (incident_id, team_id, assigned_by)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (incident_id, team_id) DO NOTHING`,
+        [id, teamId, request.worker.id]
+      );
+    }
+
+    await client.query(
+      'UPDATE incidents SET status = $1, updated_at = NOW() WHERE id = $2',
+      ['ASSIGNED', id]
+    );
+
+    await client.query('COMMIT');
+
+    const { rows } = await client.query(
+      `SELECT i.id, i.device_id, i.event_type, i.latitude, i.longitude, i.status, i.source,
+              i.created_at, i.notes, i.updated_at, i.acknowledged_by, i.resolved_by,
+              COALESCE(
+                json_agg(
+                  json_build_object('team_id', a.team_id, 'assigned_at', a.assigned_at, 'team_name', t.name)
+                ) FILTER (WHERE a.id IS NOT NULL),
+                '[]'
+              ) AS assignments
+       FROM incidents i
+       LEFT JOIN incident_assignments a ON a.incident_id = i.id
+       LEFT JOIN standby_teams t ON t.id = a.team_id
+       WHERE i.id = $1
+       GROUP BY i.id`,
+      [id]
+    );
+
+    return response.json({ incident: rows[0] });
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {}
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function submitReport(request, response) {
+  const { id } = request.validatedParams;
+  const { reportText, resolved } = request.validatedBody;
+
+  if (request.worker.role !== 'TEAM' || !request.worker.team_id) {
+    throw new HttpError(403, 'Only team workers can submit reports.');
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const { rows: incidentRows } = await client.query(
+      'SELECT id, status FROM incidents WHERE id = $1 FOR UPDATE',
+      [id]
+    );
+    if (!incidentRows[0]) throw new HttpError(404, 'Incident not found.');
+    if (incidentRows[0].status !== 'ASSIGNED') {
+      throw new HttpError(409, 'Incident must be ASSIGNED to submit a report.');
+    }
+
+    const { rows: assignmentRows } = await client.query(
+      'SELECT id FROM incident_assignments WHERE incident_id = $1 AND team_id = $2',
+      [id, request.worker.team_id]
+    );
+    if (!assignmentRows[0]) {
+      throw new HttpError(403, 'Your team is not assigned to this incident.');
+    }
+
+    const { rows } = await client.query(
+      `INSERT INTO resolution_reports (incident_id, team_id, submitted_by, report_text, resolved)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (incident_id, team_id)
+       DO UPDATE SET report_text = $4, resolved = $5, submitted_at = NOW(), submitted_by = $3
+       RETURNING id, incident_id, team_id, submitted_by, report_text, resolved, submitted_at`,
+      [id, request.worker.team_id, request.worker.id, reportText, resolved]
+    );
+
+    await client.query('COMMIT');
+    return response.status(201).json({ report: rows[0] });
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {}
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function getReports(request, response) {
+  const { id } = request.validatedParams;
+
+  const { rows } = await pool.query(
+    `SELECT r.id, r.incident_id, r.team_id, r.submitted_by, r.report_text, r.resolved, r.submitted_at,
+            t.name AS team_name,
+            w.email AS submitted_by_email
+     FROM resolution_reports r
+     JOIN standby_teams t ON t.id = r.team_id
+     JOIN workers w ON w.id = r.submitted_by
+     WHERE r.incident_id = $1
+     ORDER BY r.submitted_at DESC`,
+    [id]
+  );
+
+  return response.json({ reports: rows });
 }

@@ -10,7 +10,8 @@ import {
   submitReport,
   updateIncidentStatus
 } from '../controllers/accident-controller.js';
-import { listTeams } from '../controllers/teams-controller.js';
+import { listTeams, createTeam, updateTeam, deleteTeam } from '../controllers/teams-controller.js';
+import { listWorkers, registerWorker, updateWorker, deleteWorker } from '../controllers/workers-controller.js';
 import { registerDeviceToken, unregisterDeviceToken } from '../controllers/device-controller.js';
 import { requireInstructor } from '../middleware/instructor-auth.js';
 import { requireRegistrationSecret } from '../middleware/registration-auth.js';
@@ -24,8 +25,13 @@ import {
   loginBody,
   newIncidentBody,
   registrationBody,
+  registerWorkerBody,
   statusUpdateBody,
-  submitReportBody
+  submitReportBody,
+  teamBody,
+  teamIdParams,
+  updateWorkerBody,
+  workerIdParams
 } from '../validation/schemas.js';
 import { HttpError } from '../lib/http-error.js';
 
@@ -84,6 +90,14 @@ router.get(
 );
 
 router.get('/teams', requireWorker, listTeams);
+router.post('/teams', requireWorker, requireInstructor, validateBody(teamBody), createTeam);
+router.patch('/teams/:id', requireWorker, requireInstructor, validateParams(teamIdParams), validateBody(teamBody), updateTeam);
+router.delete('/teams/:id', requireWorker, requireInstructor, validateParams(teamIdParams), deleteTeam);
+
+router.get('/workers', requireWorker, requireInstructor, listWorkers);
+router.post('/workers', requireWorker, requireInstructor, validateBody(registerWorkerBody), registerWorker);
+router.patch('/workers/:id', requireWorker, requireInstructor, validateParams(workerIdParams), validateBody(updateWorkerBody), updateWorker);
+router.delete('/workers/:id', requireWorker, requireInstructor, validateParams(workerIdParams), deleteWorker);
 
 router.post('/auth/login', validateBody(loginBody), login);
 router.post(

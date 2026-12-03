@@ -45,3 +45,28 @@ export const registrationBody = z.object({
 export const deviceTokenBody = z.object({
   token: z.string().trim().min(20).max(4096)
 }).strict();
+
+export const teamIdParams = z.object({
+  id: z.string().uuid()
+});
+
+export const teamBody = z.object({
+  name: z.string().trim().min(1).max(100)
+}).strict();
+
+export const workerIdParams = z.object({
+  id: z.string().uuid()
+});
+
+export const registerWorkerBody = z.object({
+  email: z.string().email().max(254).transform((e) => e.toLowerCase()),
+  password: z.string().min(8).max(200),
+  teamId: z.string().uuid()
+}).strict();
+
+export const updateWorkerBody = z.object({
+  email: z.string().email().max(254).transform((e) => e.toLowerCase()).optional(),
+  password: z.string().min(8).max(200).optional(),
+  teamId: z.string().uuid().optional(),
+  active: z.boolean().optional()
+}).strict();

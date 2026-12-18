@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "author": "Smart Road Accident Detection System",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-devkit-v1",
+      "id": "esp32",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn",
+      "top": -99.4,
+      "left": 288,
+      "attrs": {
+        "color": "green",
+        "label": "Simulate Accident",
+        "key": "A",
+        "bounce": "0"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledRed",
+      "top": 63.6,
+      "left": 301.4,
+      "attrs": {
+        "color": "red",
+        "label": "Report Failed"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rRed",
+      "top": 61.55,
+      "left": 220.8,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledGreen",
+      "top": 155,
+      "left": 300,
+      "attrs": {
+        "color": "green",
+        "label": "Report Accepted"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rGreen",
+      "top": 155,
+      "left": 220,
+      "attrs": {
+        "value": "220"
+      }
+    }
+  ],
+  "connections": [
+    ["esp32:D25", "btn:1.l", "green", []],
+    ["esp32:GND.1", "btn:2.l", "black", []],
+    ["esp32:D18", "rRed:1", "red", []],
+    ["rRed:2", "ledRed:A", "red", []],
+    ["ledRed:C", "esp32:GND.1", "black", []],
+    ["esp32:D19", "rGreen:1", "green", []],
+    ["rGreen:2", "ledGreen:A", "green", []],
+    ["ledGreen:C", "esp32:GND.1", "black", []]
+  ],
+  "dependencies": {},
+  "serialMonitor": {
+    "display": "always"
+  }
+}

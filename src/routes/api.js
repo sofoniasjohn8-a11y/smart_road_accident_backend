@@ -3,6 +3,7 @@ import { login, register } from '../controllers/auth-controller.js';
 import {
   assignTeams,
   createIncident,
+  deleteIncident,
   getIncident,
   getReports,
   health,
@@ -80,6 +81,14 @@ router.post(
   validateParams(incidentIdParams),
   validateBody(submitReportBody),
   submitReport
+);
+
+router.delete(
+  '/accidents/:id',
+  requireWorker,
+  requireInstructor,
+  validateParams(incidentIdParams),
+  deleteIncident
 );
 
 router.get(

@@ -36,6 +36,10 @@ Academic prototype backend using Node.js, Express, PostgreSQL, and optional Fire
 ├── scripts/
 │   ├── create-worker.js
 │   └── migrate.js
+├── examples/
+│   └── wokwi/
+│       ├── diagram.json
+│       └── sketch.ino
 ├── src/
 │   ├── app.js
 │   ├── config.js
@@ -65,6 +69,14 @@ Academic prototype backend using Node.js, Express, PostgreSQL, and optional Fire
     ├── accidents.integration.test.js
     └── api.test.js
 ```
+
+## Sending an accident from Wokwi
+
+The backend already accepts signed reports at `https://smart-road-accident-backend.vercel.app/api/accidents`; no backend code change or redeploy is needed for the Wokwi firmware. Import both [`examples/wokwi/sketch.ino`](./examples/wokwi/sketch.ino) and [`examples/wokwi/diagram.json`](./examples/wokwi/diagram.json) into the Wokwi project. The diagram connects the pushbutton between GPIO 25 and GND, and report LEDs to GPIO 18 and 19. In Wokwi connection names, use board pin identifiers such as `esp32:D25`, `esp32:D18`, and `esp32:D19`—not numeric identifiers like `esp32:25`; the sketch still uses GPIO numbers (`25`, `18`, `19`). The firmware connects to Wokwi's `Wokwi-GUEST` access point on channel 6. Set `DEVICE_ID` and `DEVICE_SECRET` to the matching entry configured in Vercel's `DEVICE_API_KEYS`, then start the simulation and press **Simulate Accident**. A detected press is logged before submission; a `201` response lights the accepted LED, and other outcomes are printed in the Serial Monitor.
+
+The request signature covers the exact JSON body and includes a current Unix timestamp and a fresh nonce. Do not edit the body after signing it. Keep the device secret out of public/shared Wokwi projects: use a dedicated demo credential, make the project private, and rotate any credential that has been exposed. Firmware-embedded secrets are extractable. The sketch disables TLS certificate verification solely to work in Wokwi; configure certificate validation before using real hardware.
+
+Redeploy the backend only if you change its code or Vercel environment variables. After changing environment variables, redeploy so the active deployment uses the updated configuration.
 
 ## Requirements and local setup
 

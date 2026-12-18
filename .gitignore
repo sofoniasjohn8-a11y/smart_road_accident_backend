@@ -5,3 +5,5 @@ node_modules/
 coverage/
 npm-debug.log*
 !.env.base44-defaults
+.vercel
+.env*

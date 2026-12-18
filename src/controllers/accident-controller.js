@@ -351,7 +351,22 @@ export async function submitReport(request, response) {
   }
 }
 
-export async function getReports(request, response) {
+export async function deleteIncident(request, response) {
+  const { id } = request.validatedParams;
+
+  if (request.worker.role !== 'INSTRUCTOR') {
+    throw new HttpError(403, 'Only instructors can delete incidents.');
+  }
+
+  const { rows } = await pool.query(
+    'DELETE FROM incidents WHERE id = $1 RETURNING id',
+    [id]
+  );
+
+  if (!rows[0]) throw new HttpError(404, 'Incident not found.');
+
+  return response.json({ message: 'Incident deleted successfully.', id: rows[0].id });
+}
   const { id } = request.validatedParams;
 
   const { rows } = await pool.query(

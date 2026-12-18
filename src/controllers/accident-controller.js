@@ -48,10 +48,11 @@ export async function listIncidents(request, response) {
     const { rows } = await pool.query(
       `SELECT i.id, i.device_id, i.event_type, i.latitude, i.longitude,
               i.status, i.source, i.created_at, i.notes, i.updated_at,
-              i.assigned_team_id, t.name AS assigned_team_name
+              ia.team_id AS assigned_team_id, t.name AS assigned_team_name
        FROM incidents i
-       LEFT JOIN standby_teams t ON t.id = i.assigned_team_id
-       WHERE i.assigned_team_id = $1${statusClause}
+       INNER JOIN incident_assignments ia ON ia.incident_id = i.id AND ia.team_id = $1
+       LEFT JOIN standby_teams t ON t.id = ia.team_id
+       WHERE 1=1${statusClause}
        ORDER BY i.created_at DESC`,
       params
     );
@@ -83,17 +84,30 @@ export async function getIncident(request, response) {
   const { rows } = await pool.query(
     `SELECT i.id, i.device_id, i.event_type, i.latitude, i.longitude,
             i.status, i.source, i.created_at, i.notes, i.updated_at,
-            i.assigned_team_id, t.name AS assigned_team_name
+            i.assigned_team_id, t.name AS assigned_team_name,
+            COALESCE(
+              json_agg(
+                json_build_object('team_id', a.team_id, 'assigned_at', a.assigned_at, 'team_name', st.name)
+              ) FILTER (WHERE a.id IS NOT NULL),
+              '[]'
+            ) AS assignments
      FROM incidents i
      LEFT JOIN standby_teams t ON t.id = i.assigned_team_id
-     WHERE i.id = $1`,
+     LEFT JOIN incident_assignments a ON a.incident_id = i.id
+     LEFT JOIN standby_teams st ON st.id = a.team_id
+     WHERE i.id = $1
+     GROUP BY i.id, t.name`,
     [id]
   );
   if (!rows[0]) throw new HttpError(404, 'Incident not found.');
 
   // TEAM members may only view incidents assigned to their team.
-  if (role === 'TEAM' && rows[0].assigned_team_id !== team_id) {
-    throw new HttpError(403, 'This incident is not assigned to your team.');
+  if (role === 'TEAM') {
+    const assignments = rows[0].assignments ?? [];
+    const isAssigned = assignments.some((a) => a.team_id === team_id);
+    if (!isAssigned) {
+      throw new HttpError(403, 'This incident is not assigned to your team.');
+    }
   }
 
   return response.json({ incident: rows[0] });

@@ -385,6 +385,8 @@ export async function deleteIncident(request, response) {
     client.release();
   }
 }
+
+export async function getReports(request, response) {
   const { id } = request.validatedParams;
 
   const { rows } = await pool.query(

@@ -358,14 +358,32 @@ export async function deleteIncident(request, response) {
     throw new HttpError(403, 'Only instructors can delete incidents.');
   }
 
-  const { rows } = await pool.query(
-    'DELETE FROM incidents WHERE id = $1 RETURNING id',
-    [id]
-  );
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
 
-  if (!rows[0]) throw new HttpError(404, 'Incident not found.');
+    // Delete related rows first to avoid foreign key constraint errors
+    await client.query('DELETE FROM resolution_reports WHERE incident_id = $1', [id]);
+    await client.query('DELETE FROM incident_assignments WHERE incident_id = $1', [id]);
 
-  return response.json({ message: 'Incident deleted successfully.', id: rows[0].id });
+    const { rows } = await client.query(
+      'DELETE FROM incidents WHERE id = $1 RETURNING id',
+      [id]
+    );
+
+    if (!rows[0]) {
+      await client.query('ROLLBACK');
+      throw new HttpError(404, 'Incident not found.');
+    }
+
+    await client.query('COMMIT');
+    return response.json({ message: 'Incident deleted successfully.', id: rows[0].id });
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch {}
+    throw error;
+  } finally {
+    client.release();
+  }
 }
   const { id } = request.validatedParams;
 
